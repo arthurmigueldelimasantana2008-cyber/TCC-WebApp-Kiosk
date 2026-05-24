@@ -1,0 +1,443 @@
+import db from '../config/database.js'
+import xlsx from 'xlsx'
+
+// ----------------------------------------------------------
+// RAY CASTING
+// ----------------------------------------------------------
+const pontoEstaNoPoligono = (
+  lat,
+  lng,
+  polygon
+) => {
+  let dentro = false
+
+  const n = polygon.length
+
+  for (
+    let i = 0, j = n - 1;
+    i < n;
+    j = i++
+  ) {
+    const xi = polygon[i].longitude
+    const yi = polygon[i].latitude
+
+    const xj = polygon[j].longitude
+    const yj = polygon[j].latitude
+
+    const cruzaAresta =
+      yi > lat !== yj > lat &&
+      lng <
+        ((xj - xi) * (lat - yi)) /
+          (yj - yi) +
+          xi
+
+    if (cruzaAresta)
+      dentro = !dentro
+  }
+
+  return dentro
+}
+
+// ----------------------------------------------------------
+// GET /api/users
+// ----------------------------------------------------------
+const list = async (req, res) => {
+  try {
+    const users = await db('users')
+      .select(
+        'id',
+        'name',
+        'email',
+        'serie',
+        'turma',
+        'role',
+        'created_at'
+      )
+      .where({
+        role: 'student',
+      })
+      .orderBy('name', 'asc')
+
+    return res.json(users)
+  } catch (err) {
+    console.error(err)
+
+    return res.status(500).json({
+      error:
+        'Erro ao buscar usuários.',
+    })
+  }
+}
+
+// ----------------------------------------------------------
+// GET /api/users/emails
+// ----------------------------------------------------------
+const listEmails = async (req, res) => {
+  try {
+    const emails = await db(
+      'authorized_emails'
+    ).orderBy('email', 'asc')
+
+    return res.json(emails)
+  } catch (err) {
+    return res.status(500).json({
+      error: 'Erro ao buscar emails.',
+    })
+  }
+}
+
+// ----------------------------------------------------------
+// POST /api/users/emails
+// ----------------------------------------------------------
+const addEmail = async (req, res) => {
+  const { email } = req.body
+
+  if (!email) {
+    return res.status(400).json({
+      error: 'Email é obrigatório.',
+    })
+  }
+
+  if (
+    !email.endsWith(
+      '@aluno.etec.sp.gov.br'
+    )
+  ) {
+    return res.status(400).json({
+      error:
+        'Email deve ser institucional.',
+    })
+  }
+
+  try {
+    await db('authorized_emails')
+      .insert({ email })
+
+    return res.status(201).json({
+      message: 'Email adicionado.',
+    })
+  } catch (err) {
+    if (
+      err.message &&
+      err.message.includes('UNIQUE')
+    ) {
+      return res.status(409).json({
+        error:
+          'Email já está na lista.',
+      })
+    }
+
+    return res.status(500).json({
+      error: 'Erro ao adicionar email.',
+    })
+  }
+}
+
+// ----------------------------------------------------------
+// DELETE EMAIL
+// ----------------------------------------------------------
+const removeEmail = async (req, res) => {
+  try {
+    const email = await db(
+      'authorized_emails'
+    )
+      .where({
+        id: req.params.id,
+      })
+      .first()
+
+    if (!email) {
+      return res.status(404).json({
+        error:
+          'Email não encontrado.',
+      })
+    }
+
+    await db('authorized_emails')
+      .where({
+        id: req.params.id,
+      })
+      .del()
+
+    return res.json({
+      message: 'Email removido.',
+    })
+  } catch (err) {
+    return res.status(500).json({
+      error: 'Erro ao remover email.',
+    })
+  }
+}
+
+// ----------------------------------------------------------
+// IMPORT EMAILS
+// ----------------------------------------------------------
+const importEmails = async (
+  req,
+  res
+) => {
+  if (!req.file) {
+    return res.status(400).json({
+      error:
+        'Envie um arquivo .xlsx.',
+    })
+  }
+
+  try {
+    const workbook = xlsx.read(
+      req.file.buffer,
+      {
+        type: 'buffer',
+      }
+    )
+
+    const nomePlanilha =
+      workbook.SheetNames[0]
+
+    const planilha =
+      workbook.Sheets[nomePlanilha]
+
+    const linhas =
+      xlsx.utils.sheet_to_json(planilha)
+
+    let adicionados = 0
+    let ignorados = 0
+
+    for (const linha of linhas) {
+      const email =
+        linha.email ||
+        linha.Email ||
+        linha.EMAIL
+
+      if (!email) continue
+
+      if (
+        !String(email).endsWith(
+          '@aluno.etec.sp.gov.br'
+        )
+      ) {
+        ignorados++
+        continue
+      }
+
+      try {
+        await db(
+          'authorized_emails'
+        ).insert({
+          email: String(email)
+            .toLowerCase(),
+        })
+
+        adicionados++
+      } catch {
+        ignorados++
+      }
+    }
+
+    return res.json({
+      message:
+        'Importação concluída.',
+      adicionados,
+      ignorados,
+    })
+  } catch (err) {
+    console.error(err)
+
+    return res.status(500).json({
+      error:
+        'Erro ao processar planilha.',
+    })
+  }
+}
+
+// ----------------------------------------------------------
+// SUMMARY
+// ----------------------------------------------------------
+const summary = async (req, res) => {
+  try {
+    const hoje = new Date()
+      .toISOString()
+      .slice(0, 10)
+
+    const [receitaTotal] =
+      await db('orders')
+        .sum('total as valor')
+
+    const [receitaHoje] =
+      await db('orders')
+        .whereRaw(
+          'DATE(created_at) = ?',
+          [hoje]
+        )
+        .sum('total as valor')
+
+    const [pedidosHoje] =
+      await db('orders')
+        .whereRaw(
+          'DATE(created_at) = ?',
+          [hoje]
+        )
+        .count('* as total')
+
+    return res.json({
+      receita_total:
+        receitaTotal?.valor || 0,
+
+      receita_hoje:
+        receitaHoje?.valor || 0,
+
+      pedidos_hoje:
+        pedidosHoje?.total || 0,
+    })
+  } catch (err) {
+    console.error(err)
+
+    return res.status(500).json({
+      error:
+        'Erro ao gerar relatório.',
+    })
+  }
+}
+
+// ----------------------------------------------------------
+// GET POLYGON
+// ----------------------------------------------------------
+const getPolygon = async (
+  req,
+  res
+) => {
+  try {
+    const pontos = await db(
+      'geo_polygon'
+    ).orderBy('order_index', 'asc')
+
+    return res.json(pontos)
+  } catch (err) {
+    return res.status(500).json({
+      error:
+        'Erro ao buscar polígono.',
+    })
+  }
+}
+
+// ----------------------------------------------------------
+// SAVE POLYGON
+// ----------------------------------------------------------
+const savePolygon = async (
+  req,
+  res
+) => {
+  const { points } = req.body
+
+  if (
+    !points ||
+    !Array.isArray(points) ||
+    points.length < 3
+  ) {
+    return res.status(400).json({
+      error:
+        'O polígono precisa ter ao menos 3 pontos.',
+    })
+  }
+
+  try {
+    await db('geo_polygon').del()
+
+    const inserir = points.map(
+      (p, index) => ({
+        order_index: index,
+        latitude: parseFloat(
+          p.latitude
+        ),
+        longitude: parseFloat(
+          p.longitude
+        ),
+      })
+    )
+
+    await db('geo_polygon').insert(
+      inserir
+    )
+
+    return res.json({
+      message:
+        'Polígono salvo.',
+    })
+  } catch (err) {
+    console.error(err)
+
+    return res.status(500).json({
+      error:
+        'Erro ao salvar polígono.',
+    })
+  }
+}
+
+// ----------------------------------------------------------
+// CHECK LOCATION
+// ----------------------------------------------------------
+const checkLocation = async (
+  req,
+  res
+) => {
+  const {
+    latitude,
+    longitude,
+  } = req.body
+
+  if (
+    latitude === undefined ||
+    longitude === undefined
+  ) {
+    return res.status(400).json({
+      error:
+        'Informe latitude e longitude.',
+    })
+  }
+
+  try {
+    const polygon = await db(
+      'geo_polygon'
+    ).orderBy('order_index', 'asc')
+
+    if (polygon.length < 3) {
+      return res.json({
+        dentro: true,
+      })
+    }
+
+    const dentro =
+      pontoEstaNoPoligono(
+        parseFloat(latitude),
+        parseFloat(longitude),
+        polygon
+      )
+
+    return res.json({
+      dentro,
+
+      message: dentro
+        ? 'Dentro da área.'
+        : 'Fora da área.',
+    })
+  } catch (err) {
+    console.error(err)
+
+    return res.status(500).json({
+      error:
+        'Erro ao verificar localização.',
+    })
+  }
+}
+
+export {
+  list,
+  listEmails,
+  addEmail,
+  removeEmail,
+  importEmails,
+  summary,
+  getPolygon,
+  savePolygon,
+  checkLocation,
+}

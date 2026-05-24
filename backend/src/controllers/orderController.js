@@ -1,0 +1,299 @@
+import db from '../config/database.js'
+
+// ----------------------------------------------------------
+// Verifica horário
+// ----------------------------------------------------------
+const isCantinhaAberta = () => {
+  const agora = new Date()
+
+  const horas = agora.getHours()
+  const minutos = agora.getMinutes()
+
+  const totalMinutos = horas * 60 + minutos
+
+  const abertura = 9 * 60
+  const fechamento = 15 * 60 + 30
+
+  return (
+    totalMinutos >= abertura &&
+    totalMinutos <= fechamento
+  )
+}
+
+// ----------------------------------------------------------
+// Número do pedido
+// ----------------------------------------------------------
+const gerarNumeroPedido = async () => {
+  const ultimoPedido = await db('orders')
+    .orderBy('id', 'desc')
+    .first()
+
+  const proximoNumero = ultimoPedido
+    ? parseInt(ultimoPedido.order_number) + 1
+    : 1
+
+  return String(proximoNumero).padStart(3, '0')
+}
+
+// ----------------------------------------------------------
+// POST /api/orders
+// ----------------------------------------------------------
+const create = async (req, res) => {
+  const { items, payment_method } = req.body
+
+  if (!isCantinhaAberta()) {
+    return res.status(400).json({
+      error:
+        'A cantina está fechada. Pedidos aceitos das 09:00 às 15:30.',
+    })
+  }
+
+  if (!items || !Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({
+      error: 'O pedido deve ter ao menos um item.',
+    })
+  }
+
+  const metodosValidos = [
+    'pix',
+    'credito',
+    'debito',
+    'dinheiro',
+  ]
+
+  if (
+    payment_method &&
+    !metodosValidos.includes(payment_method)
+  ) {
+    return res.status(400).json({
+      error: 'Método de pagamento inválido.',
+    })
+  }
+
+  const trx = await db.transaction()
+
+  try {
+    let totalPedido = 0
+
+    const itensProcessados = []
+
+    for (const item of items) {
+      if (
+        !item.product_id ||
+        !item.quantity ||
+        item.quantity <= 0
+      ) {
+        throw new Error(
+          'Item inválido: product_id e quantity são obrigatórios.'
+        )
+      }
+
+      const produto = await trx('products')
+        .where({ id: item.product_id })
+        .first()
+
+      if (!produto) {
+        throw new Error(
+          `Produto #${item.product_id} não encontrado.`
+        )
+      }
+
+      if (!produto.available) {
+        throw new Error(
+          `O produto "${produto.name}" está indisponível.`
+        )
+      }
+
+      if (produto.stock < item.quantity) {
+        throw new Error(
+          `Estoque insuficiente para "${produto.name}".`
+        )
+      }
+
+      const subtotal =
+        produto.price * item.quantity
+
+      totalPedido += subtotal
+
+      itensProcessados.push({
+        produto,
+        quantidade: item.quantity,
+        subtotal,
+      })
+
+      const novoEstoque =
+        produto.stock - item.quantity
+
+      await trx('products')
+        .where({ id: produto.id })
+        .update({
+          stock: novoEstoque,
+          available: novoEstoque > 0,
+        })
+    }
+
+    const orderNumber =
+      await gerarNumeroPedido()
+
+    const [orderId] = await trx('orders').insert({
+      user_id: req.user.id,
+      order_number: orderNumber,
+      total: totalPedido,
+      status: 'recebido',
+      payment_method:
+        payment_method || 'dinheiro',
+    })
+
+    for (const {
+      produto,
+      quantidade,
+    } of itensProcessados) {
+      await trx('order_items').insert({
+        order_id: orderId,
+        product_id: produto.id,
+        product_name: produto.name,
+        quantity: quantidade,
+        unit_price: produto.price,
+      })
+    }
+
+    await trx.commit()
+
+    const pedidoCriado = await db('orders')
+      .where({ id: orderId })
+      .first()
+
+    const itensDoPedido = await db('order_items')
+      .where({ order_id: orderId })
+
+    return res.status(201).json({
+      ...pedidoCriado,
+      items: itensDoPedido,
+    })
+  } catch (err) {
+    await trx.rollback()
+
+    return res.status(400).json({
+      error: err.message,
+    })
+  }
+}
+
+// ----------------------------------------------------------
+// GET /api/orders/mine
+// ----------------------------------------------------------
+const mine = async (req, res) => {
+  try {
+    const pedidos = await db('orders')
+      .where({ user_id: req.user.id })
+      .orderBy('created_at', 'desc')
+
+    for (const pedido of pedidos) {
+      pedido.items = await db('order_items')
+        .where({ order_id: pedido.id })
+    }
+
+    return res.json(pedidos)
+  } catch (err) {
+    console.error(err)
+
+    return res.status(500).json({
+      error: 'Erro ao buscar pedidos.',
+    })
+  }
+}
+
+// ----------------------------------------------------------
+// GET /api/orders
+// ----------------------------------------------------------
+const listAll = async (req, res) => {
+  try {
+    const { status } = req.query
+
+    let query = db('orders')
+      .join('users', 'orders.user_id', '=', 'users.id')
+      .select(
+        'orders.*',
+        'users.name as user_name',
+        'users.serie as user_serie',
+        'users.turma as user_turma'
+      )
+      .orderBy('orders.created_at', 'desc')
+
+    if (status) {
+      query = query.where('orders.status', status)
+    }
+
+    const pedidos = await query
+
+    for (const pedido of pedidos) {
+      pedido.items = await db('order_items')
+        .where({ order_id: pedido.id })
+    }
+
+    return res.json(pedidos)
+  } catch (err) {
+    console.error(err)
+
+    return res.status(500).json({
+      error: 'Erro ao buscar pedidos.',
+    })
+  }
+}
+
+// ----------------------------------------------------------
+// PATCH /api/orders/:id/status
+// ----------------------------------------------------------
+const updateStatus = async (req, res) => {
+  const { status } = req.body
+
+  const statusValidos = [
+    'recebido',
+    'preparando',
+    'pronto',
+    'entregue',
+  ]
+
+  if (
+    !status ||
+    !statusValidos.includes(status)
+  ) {
+    return res.status(400).json({
+      error: `Status inválido.`,
+    })
+  }
+
+  try {
+    const pedido = await db('orders')
+      .where({ id: req.params.id })
+      .first()
+
+    if (!pedido) {
+      return res.status(404).json({
+        error: 'Pedido não encontrado.',
+      })
+    }
+
+    await db('orders')
+      .where({ id: req.params.id })
+      .update({ status })
+
+    return res.json({
+      message: 'Status atualizado.',
+      status,
+    })
+  } catch (err) {
+    console.error(err)
+
+    return res.status(500).json({
+      error: 'Erro ao atualizar status.',
+    })
+  }
+}
+
+export {
+  create,
+  mine,
+  listAll,
+  updateStatus,
+}

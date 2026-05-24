@@ -1,0 +1,69 @@
+import dotenv from 'dotenv'
+dotenv.config()
+
+import express from 'express'
+import cors from 'cors'
+
+import db from './config/database.js'
+
+import authRoutes from './routes/auth.js'
+import productRoutes from './routes/products.js'
+import orderRoutes from './routes/orders.js'
+import userRoutes from './routes/users.js'
+
+const app = express()
+
+app.use(cors({
+  origin: process.env.FRONTEND_URL || '*',
+  credentials: true,
+}))
+
+app.use(express.json())
+
+app.use(express.urlencoded({
+  extended: true,
+}))
+
+app.use('/api/auth', authRoutes)
+app.use('/api/products', productRoutes)
+app.use('/api/orders', orderRoutes)
+app.use('/api/users', userRoutes)
+
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    app: 'TotemFood API',
+    version: '1.0.0',
+    timestamp: new Date().toISOString(),
+  })
+})
+
+app.use((req, res) => {
+  res.status(404).json({
+    error: `Rota ${req.method} ${req.path} não encontrada.`,
+  })
+})
+
+app.use((err, req, res, next) => {
+  console.error(err)
+
+  res.status(500).json({
+    error: 'Erro interno do servidor.',
+  })
+})
+
+const PORT = process.env.PORT || 3001
+
+db.migrate.latest()
+  .then(() => {
+    console.log('✅ Banco pronto')
+
+    app.listen(PORT, () => {
+      console.log(`🚀 API rodando em http://localhost:${PORT}`)
+    })
+  })
+  .catch((err) => {
+    console.error('❌ Erro banco:', err)
+  })
+
+export default app
