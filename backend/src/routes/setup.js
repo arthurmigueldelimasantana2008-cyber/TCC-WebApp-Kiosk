@@ -8,7 +8,7 @@ router.get('/setup-seed', async (req, res) => {
   const { key } = req.query
 
   if (key !== 'totemfood2025') {
-    return res.status(403).json({ error: 'Chave inválida.' })
+    return res.status(403).json({ error: 'Chave invalida.' })
   }
 
   try {
@@ -32,9 +32,9 @@ router.get('/setup-seed', async (req, res) => {
 
     await db('users').insert([
       { name: 'Administrador', email: 'admin@totemfood.com.br', password: hashAdmin, role: 'admin' },
-      { name: 'Ana Silva', email: 'ana@aluno.etec.sp.gov.br', password: hashAluno, serie: '2º EM', turma: 'A', role: 'student' },
-      { name: 'Carlos Souza', email: 'carlos@aluno.etec.sp.gov.br', password: hashAluno, serie: '1º EM', turma: 'B', role: 'student' },
-      { name: 'Maria Oliveira', email: 'maria@aluno.etec.sp.gov.br', password: hashAluno, serie: '3º EM', turma: 'C', role: 'student' },
+      { name: 'Ana Silva', email: 'ana@aluno.etec.sp.gov.br', password: hashAluno, serie: '2 EM', turma: 'A', role: 'student' },
+      { name: 'Carlos Souza', email: 'carlos@aluno.etec.sp.gov.br', password: hashAluno, serie: '1 EM', turma: 'B', role: 'student' },
+      { name: 'Maria Oliveira', email: 'maria@aluno.etec.sp.gov.br', password: hashAluno, serie: '3 EM', turma: 'C', role: 'student' },
     ])
 
     await db('geo_polygon').insert([
@@ -47,19 +47,19 @@ router.get('/setup-seed', async (req, res) => {
     ])
 
     await db('products').insert([
-      { name: 'Pão de Queijo', description: 'Crocante por fora, macio por dentro', price: 4.50, stock: 30, min_stock: 5, category: 'Lanches', image: '🧀', available: true },
-      { name: 'Coxinha de Frango', description: 'Artesanal com catupiry', price: 6.00, stock: 20, min_stock: 5, category: 'Lanches', image: '🍗', available: true },
-      { name: 'Suco de Laranja', description: 'Natural espremido na hora, 300ml', price: 5.00, stock: 15, min_stock: 3, category: 'Bebidas', image: '🍊', available: true },
-      { name: 'Água Mineral', description: 'Sem gás, 500ml', price: 2.50, stock: 50, min_stock: 10, category: 'Bebidas', image: '💧', available: true },
-      { name: 'Sanduíche Natural', description: 'Pão integral, peito de peru, queijo e alface', price: 9.00, stock: 10, min_stock: 3, category: 'Lanches', image: '🥪', available: true },
-      { name: 'Brigadeiro', description: 'Chocolate belga artesanal', price: 3.50, stock: 25, min_stock: 5, category: 'Doces', image: '🍫', available: true },
-      { name: 'Café', description: 'Coado tradicional, 150ml', price: 3.00, stock: 0, min_stock: 5, category: 'Bebidas', image: '☕', available: false },
-      { name: 'Iogurte com Granola', description: 'Iogurte grego com granola e mel', price: 7.50, stock: 8, min_stock: 3, category: 'Saudável', image: '🥛', available: true },
+      { name: 'Pao de Queijo', description: 'Crocante por fora, macio por dentro', price: 4.50, stock: 30, min_stock: 5, category: 'Lanches', image: 'queijo', available: true },
+      { name: 'Coxinha de Frango', description: 'Artesanal com catupiry', price: 6.00, stock: 20, min_stock: 5, category: 'Lanches', image: 'frango', available: true },
+      { name: 'Suco de Laranja', description: 'Natural espremido na hora, 300ml', price: 5.00, stock: 15, min_stock: 3, category: 'Bebidas', image: 'suco', available: true },
+      { name: 'Agua Mineral', description: 'Sem gas, 500ml', price: 2.50, stock: 50, min_stock: 10, category: 'Bebidas', image: 'agua', available: true },
+      { name: 'Sanduiche Natural', description: 'Pao integral, peito de peru, queijo e alface', price: 9.00, stock: 10, min_stock: 3, category: 'Lanches', image: 'sanduiche', available: true },
+      { name: 'Brigadeiro', description: 'Chocolate belga artesanal', price: 3.50, stock: 25, min_stock: 5, category: 'Doces', image: 'doce', available: true },
+      { name: 'Cafe', description: 'Coado tradicional, 150ml', price: 3.00, stock: 0, min_stock: 5, category: 'Bebidas', image: 'cafe', available: false },
+      { name: 'Iogurte com Granola', description: 'Iogurte grego com granola e mel', price: 7.50, stock: 8, min_stock: 3, category: 'Saudavel', image: 'iogurte', available: true },
     ])
 
     res.json({
       success: true,
-      message: '✅ Banco populado com sucesso! Agora REMOVA esta rota por segurança.',
+      message: 'Banco populado com sucesso! Agora REMOVA esta rota por seguranca.',
       usuarios: [
         { email: 'admin@totemfood.com.br', senha: 'admin123', role: 'admin' },
         { email: 'ana@aluno.etec.sp.gov.br', senha: 'aluno123', role: 'student' },
