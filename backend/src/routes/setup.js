@@ -4,7 +4,6 @@ import db from '../config/database.js'
 
 const router = express.Router()
 
-// ROTA TEMPORÁRIA — rode uma vez para popular o banco, depois apague!
 router.get('/setup-seed', async (req, res) => {
   const { key } = req.query
 
