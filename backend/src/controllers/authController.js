@@ -1,97 +1,51 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
-
 import db from '../config/database.js'
 
-// ----------------------------------------------------------
-// ACCESS TOKEN
-// ----------------------------------------------------------
 const generateAccessToken = (user) => {
   return jwt.sign(
-    {
-      id: user.id,
-      email: user.email,
-      role: user.role,
-    },
-
+    { id: user.id, email: user.email, role: user.role },
     process.env.JWT_SECRET,
-
-    {
-      expiresIn:
-        process.env.ACCESS_TOKEN_EXPIRES || '15m',
-    }
+    { expiresIn: process.env.ACCESS_TOKEN_EXPIRES || '15m' }
   )
 }
 
-// ----------------------------------------------------------
-// REFRESH TOKEN
-// ----------------------------------------------------------
 const generateRefreshToken = (user) => {
   return jwt.sign(
-    {
-      id: user.id,
-    },
-
+    { id: user.id },
     process.env.JWT_REFRESH_SECRET,
-
-    {
-      expiresIn:
-        process.env.REFRESH_TOKEN_EXPIRES || '30d',
-    }
+    { expiresIn: process.env.REFRESH_TOKEN_EXPIRES || '30d' }
   )
 }
 
-// ----------------------------------------------------------
-// POST /api/auth/login
-// ----------------------------------------------------------
 const login = async (req, res) => {
   const { email, password } = req.body
 
   if (!email || !password) {
-    return res.status(400).json({
-      error: 'Email e senha são obrigatórios.',
-    })
+    return res.status(400).json({ error: 'Email e senha sao obrigatorios.' })
   }
 
   try {
-    const user = await db('users')
-      .where({ email })
-      .first()
+    const user = await db('users').where({ email }).first()
 
     if (!user) {
-      return res.status(401).json({
-        error: 'Credenciais inválidas.',
-      })
+      return res.status(401).json({ error: 'Credenciais invalidas. Usuario nao encontrado.' })
     }
 
-    const senhaCorreta =
-      await bcrypt.compare(
-        password,
-        user.password
-      )
+    const senhaCorreta = await bcrypt.compare(password, user.password)
 
     if (!senhaCorreta) {
-      return res.status(401).json({
-        error: 'Credenciais inválidas.',
-      })
+      return res.status(401).json({ error: 'Credenciais invalidas. Senha incorreta.' })
     }
 
-    const accessToken =
-      generateAccessToken(user)
+    const accessToken = generateAccessToken(user)
+    const refreshToken = generateRefreshToken(user)
 
-    const refreshToken =
-      generateRefreshToken(user)
-
-    await db('users')
-      .where({ id: user.id })
-      .update({
-        refresh_token: refreshToken,
-      })
+    await db('users').where({ id: user.id }).update({ refresh_token: refreshToken })
 
     return res.json({
       accessToken,
       refreshToken,
-
       user: {
         id: user.id,
         name: user.name,
@@ -103,183 +57,94 @@ const login = async (req, res) => {
     })
   } catch (err) {
     console.error(err)
-
     return res.status(500).json({
-      error: 'Erro interno do servidor.',
+      error: 'Erro interno.',
+      detalhe: err.message,
     })
   }
 }
 
-// ----------------------------------------------------------
-// POST /api/auth/register
-// ----------------------------------------------------------
 const register = async (req, res) => {
-  const {
-    name,
-    email,
-    password,
-    serie,
-    turma,
-  } = req.body
+  const { name, email, password, serie, turma } = req.body
 
-  if (
-    !name ||
-    !email ||
-    !password ||
-    !serie ||
-    !turma
-  ) {
-    return res.status(400).json({
-      error: 'Todos os campos são obrigatórios.',
-    })
+  if (!name || !email || !password || !serie || !turma) {
+    return res.status(400).json({ error: 'Todos os campos sao obrigatorios.' })
   }
 
-  if (
-    !email.endsWith(
-      '@aluno.etec.sp.gov.br'
-    )
-  ) {
-    return res.status(400).json({
-      error:
-        'Use apenas email institucional.',
-    })
+  if (!email.endsWith('@aluno.etec.sp.gov.br')) {
+    return res.status(400).json({ error: 'Use apenas email institucional.' })
   }
 
   if (password.length < 6) {
-    return res.status(400).json({
-      error:
-        'Senha deve ter ao menos 6 caracteres.',
-    })
+    return res.status(400).json({ error: 'Senha deve ter ao menos 6 caracteres.' })
   }
 
   try {
-    const autorizado = await db(
-      'authorized_emails'
-    )
-      .where({ email })
-      .first()
+    const autorizado = await db('authorized_emails').where({ email }).first()
 
     if (!autorizado) {
-      return res.status(403).json({
-        error:
-          'Email não autorizado.',
-      })
+      return res.status(403).json({ error: 'Email nao autorizado.' })
     }
 
-    const jaExiste = await db('users')
-      .where({ email })
-      .first()
+    const jaExiste = await db('users').where({ email }).first()
 
     if (jaExiste) {
-      return res.status(409).json({
-        error:
-          'Email já cadastrado.',
-      })
+      return res.status(409).json({ error: 'Email ja cadastrado.' })
     }
 
-    const hashSenha =
-      await bcrypt.hash(password, 10)
+    const hashSenha = await bcrypt.hash(password, 10)
 
     const [id] = await db('users').insert({
-      name,
-      email,
-      password: hashSenha,
-      serie,
-      turma,
-      role: 'student',
+      name, email, password: hashSenha, serie, turma, role: 'student',
     })
 
-    return res.status(201).json({
-      message:
-        'Cadastro realizado com sucesso.',
-      id,
-    })
+    return res.status(201).json({ message: 'Cadastro realizado com sucesso.', id })
   } catch (err) {
     console.error(err)
-
     return res.status(500).json({
-      error: 'Erro interno do servidor.',
+      error: 'Erro interno.',
+      detalhe: err.message,
     })
   }
 }
 
-// ----------------------------------------------------------
-// POST /api/auth/refresh
-// ----------------------------------------------------------
 const refresh = async (req, res) => {
   const { refreshToken } = req.body
 
   if (!refreshToken) {
-    return res.status(400).json({
-      error:
-        'Refresh token não fornecido.',
-    })
+    return res.status(400).json({ error: 'Refresh token nao fornecido.' })
   }
 
   try {
-    const decoded = jwt.verify(
-      refreshToken,
-      process.env.JWT_REFRESH_SECRET
-    )
+    const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET)
 
-    const user = await db('users')
-      .where({
-        id: decoded.id,
-        refresh_token: refreshToken,
-      })
-      .first()
+    const user = await db('users').where({ id: decoded.id, refresh_token: refreshToken }).first()
 
     if (!user) {
-      return res.status(401).json({
-        error:
-          'Refresh token inválido.',
-      })
+      return res.status(401).json({ error: 'Refresh token invalido.' })
     }
 
-    const novoAccessToken =
-      generateAccessToken(user)
+    const novoAccessToken = generateAccessToken(user)
 
-    return res.json({
-      accessToken: novoAccessToken,
-    })
+    return res.json({ accessToken: novoAccessToken })
   } catch (err) {
-    return res.status(401).json({
-      error:
-        'Refresh token expirado ou inválido.',
-    })
+    return res.status(401).json({ error: 'Refresh token expirado ou invalido.' })
   }
 }
 
-// ----------------------------------------------------------
-// POST /api/auth/logout
-// ----------------------------------------------------------
 const logout = async (req, res) => {
   const { refreshToken } = req.body
 
   if (refreshToken) {
     try {
-      const decoded =
-        jwt.decode(refreshToken)
-
+      const decoded = jwt.decode(refreshToken)
       if (decoded?.id) {
-        await db('users')
-          .where({ id: decoded.id })
-          .update({
-            refresh_token: null,
-          })
+        await db('users').where({ id: decoded.id }).update({ refresh_token: null })
       }
     } catch (_) {}
   }
 
-  return res.json({
-    message:
-      'Logout realizado com sucesso.',
-  })
+  return res.json({ message: 'Logout realizado com sucesso.' })
 }
 
-export {
-  login,
-  register,
-  refresh,
-  logout,
-}
+export { login, register, refresh, logout }

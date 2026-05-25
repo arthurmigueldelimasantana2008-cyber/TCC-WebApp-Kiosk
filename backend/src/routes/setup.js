@@ -4,9 +4,25 @@ import db from '../config/database.js'
 
 const router = express.Router()
 
+// Rota de diagnostico — ve o que tem no banco
+router.get('/diagnostico', async (req, res) => {
+  const { key } = req.query
+  if (key !== 'totemfood2025') {
+    return res.status(403).json({ error: 'Chave invalida.' })
+  }
+  try {
+    const users = await db('users').select('id', 'name', 'email', 'role')
+    const emails = await db('authorized_emails').select('email')
+    const products = await db('products').select('id', 'name')
+    res.json({ users, emails, products })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Rota de seed
 router.get('/setup-seed', async (req, res) => {
   const { key } = req.query
-
   if (key !== 'totemfood2025') {
     return res.status(403).json({ error: 'Chave invalida.' })
   }
@@ -59,11 +75,10 @@ router.get('/setup-seed', async (req, res) => {
 
     res.json({
       success: true,
-      message: 'Banco populado com sucesso! Agora REMOVA esta rota por seguranca.',
+      message: 'Banco populado com sucesso!',
       usuarios: [
         { email: 'admin@totemfood.com.br', senha: 'admin123', role: 'admin' },
         { email: 'ana@aluno.etec.sp.gov.br', senha: 'aluno123', role: 'student' },
-        { email: 'carlos@aluno.etec.sp.gov.br', senha: 'aluno123', role: 'student' },
       ],
     })
   } catch (err) {
