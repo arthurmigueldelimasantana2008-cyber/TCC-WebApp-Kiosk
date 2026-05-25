@@ -10,6 +10,7 @@ import authRoutes from './routes/auth.js'
 import productRoutes from './routes/products.js'
 import orderRoutes from './routes/orders.js'
 import userRoutes from './routes/users.js'
+import setupRoutes from './routes/setup.js'
 
 const app = express()
 
@@ -28,6 +29,7 @@ app.use('/api/auth', authRoutes)
 app.use('/api/products', productRoutes)
 app.use('/api/orders', orderRoutes)
 app.use('/api/users', userRoutes)
+app.use('/api', setupRoutes)
 
 app.get('/api/health', (req, res) => {
   res.json({
