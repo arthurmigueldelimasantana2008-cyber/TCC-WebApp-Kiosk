@@ -246,9 +246,19 @@ const mine = async (req, res) => {
 const listAll = async (req, res) => {
   try {
     const { status } = req.query
+    const page = Math.max(parseInt(req.query.page) || 1, 1)
+    const limit = Math.min(Math.max(parseInt(req.query.limit) || 20, 1), 100)
 
-    let query = db('orders')
-      .join('users', 'orders.user_id', '=', 'users.id')
+    let query = db('orders').join('users', 'orders.user_id', '=', 'users.id')
+
+    if (status) {
+      query = query.where('orders.status', status)
+    }
+
+    const [{ count }] = await query.clone().count('orders.id as count')
+
+    const pedidos = await query
+      .clone()
       .select(
         'orders.*',
         'users.name as user_name',
@@ -256,12 +266,8 @@ const listAll = async (req, res) => {
         'users.turma as user_turma'
       )
       .orderBy('orders.created_at', 'desc')
-
-    if (status) {
-      query = query.where('orders.status', status)
-    }
-
-    const pedidos = await query
+      .limit(limit)
+      .offset((page - 1) * limit)
 
     const orderIds = pedidos.map((p) => p.id)
     const allItems = await db('order_items').whereIn('order_id', orderIds)
@@ -270,7 +276,13 @@ const listAll = async (req, res) => {
       pedido.items = allItems.filter((item) => item.order_id === pedido.id)
     })
 
-    return res.json(pedidos)
+    return res.json({
+      data: pedidos,
+      page,
+      limit,
+      total: Number(count),
+      totalPages: Math.max(Math.ceil(Number(count) / limit), 1),
+    })
   } catch (err) {
     console.error(err)
 

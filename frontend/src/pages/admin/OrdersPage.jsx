@@ -18,7 +18,7 @@ const FILTERS = [
 ]
 
 export default function OrdersPage() {
-  const { orders, loading, fetchOrders, advanceStatus, cancelOrder } = useOrders({ adminAll: true })
+  const { orders, loading, fetchOrders, advanceStatus, cancelOrder, page, totalPages } = useOrders({ adminAll: true })
   const { toast, showToast, hideToast } = useToast()
   const [filter, setFilter] = useState('')
   const [toCancel, setToCancel] = useState(null)
@@ -26,7 +26,7 @@ export default function OrdersPage() {
 
   const handleFilter = (value) => {
     setFilter(value)
-    fetchOrders(value)
+    fetchOrders(value, 1)
   }
 
   const handleAdvance = async (id, status) => {
@@ -58,7 +58,7 @@ export default function OrdersPage() {
           <h1 className="text-xl font-bold text-gray-900">Pedidos</h1>
           <p className="text-sm text-gray-500 mt-0.5">{orders.length} pedido{orders.length !== 1 ? 's' : ''} encontrado{orders.length !== 1 ? 's' : ''}</p>
         </div>
-        <button onClick={() => fetchOrders(filter)} className="btn-ghost text-xs">
+        <button onClick={() => fetchOrders(filter, page)} className="btn-ghost text-xs">
           <svg width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
@@ -142,6 +142,18 @@ export default function OrdersPage() {
               </div>
             )
           })}
+        </div>
+      )}
+
+      {!loading && orders.length > 0 && totalPages > 1 && (
+        <div className="flex items-center justify-center gap-3">
+          <button onClick={() => fetchOrders(filter, page - 1)} disabled={page <= 1} className="btn-secondary text-xs h-8 px-3 disabled:opacity-40">
+            Anterior
+          </button>
+          <span className="text-xs text-gray-500">Página {page} de {totalPages}</span>
+          <button onClick={() => fetchOrders(filter, page + 1)} disabled={page >= totalPages} className="btn-secondary text-xs h-8 px-3 disabled:opacity-40">
+            Próxima
+          </button>
         </div>
       )}
 

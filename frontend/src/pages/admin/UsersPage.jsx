@@ -4,28 +4,45 @@ import { SkeletonTable } from '../../components/ui/Skeleton'
 import EmptyState from '../../components/ui/EmptyState'
 import { formatDate } from '../../utils/formatters'
 
+const PAGE_SIZE = 20
+
 export default function UsersPage() {
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  const [total, setTotal] = useState(0)
+
+  useEffect(() => { setPage(1) }, [search])
 
   useEffect(() => {
-    api.get('/users')
-      .then(r => setUsers(r.data))
-      .finally(() => setLoading(false))
-  }, [])
+    let cancelled = false
+    setLoading(true)
 
-  const filtered = users.filter(u =>
-    u.name.toLowerCase().includes(search.toLowerCase()) ||
-    u.email.toLowerCase().includes(search.toLowerCase())
-  )
+    const timeout = setTimeout(() => {
+      const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) })
+      if (search) params.set('search', search)
+
+      api.get(`/users?${params}`)
+        .then((r) => {
+          if (cancelled) return
+          setUsers(r.data.data)
+          setTotalPages(r.data.totalPages)
+          setTotal(r.data.total)
+        })
+        .finally(() => { if (!cancelled) setLoading(false) })
+    }, 250)
+
+    return () => { cancelled = true; clearTimeout(timeout) }
+  }, [page, search])
 
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold text-gray-900">Usuários</h1>
-          <p className="text-sm text-gray-500 mt-0.5">{users.length} aluno{users.length !== 1 ? 's' : ''} cadastrado{users.length !== 1 ? 's' : ''}</p>
+          <p className="text-sm text-gray-500 mt-0.5">{total} aluno{total !== 1 ? 's' : ''} cadastrado{total !== 1 ? 's' : ''}</p>
         </div>
       </div>
 
@@ -42,7 +59,7 @@ export default function UsersPage() {
         />
       </div>
 
-      {loading ? <SkeletonTable rows={5} cols={5} /> : filtered.length === 0 ? (
+      {loading ? <SkeletonTable rows={5} cols={5} /> : users.length === 0 ? (
         <EmptyState
           icon={<svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" /></svg>}
           title="Nenhum usuário encontrado"
@@ -60,7 +77,7 @@ export default function UsersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {filtered.map(u => (
+                {users.map(u => (
                   <tr key={u.id} className="hover:bg-gray-50/50 transition-colors">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2.5">
@@ -83,6 +100,18 @@ export default function UsersPage() {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {!loading && users.length > 0 && totalPages > 1 && (
+        <div className="flex items-center justify-center gap-3">
+          <button onClick={() => setPage(p => p - 1)} disabled={page <= 1} className="btn-secondary text-xs h-8 px-3 disabled:opacity-40">
+            Anterior
+          </button>
+          <span className="text-xs text-gray-500">Página {page} de {totalPages}</span>
+          <button onClick={() => setPage(p => p + 1)} disabled={page >= totalPages} className="btn-secondary text-xs h-8 px-3 disabled:opacity-40">
+            Próxima
+          </button>
         </div>
       )}
     </div>

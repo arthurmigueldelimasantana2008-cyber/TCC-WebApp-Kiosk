@@ -7,22 +7,34 @@ import { pontoEstaNoPoligono } from '../utils/geo.js'
 // ----------------------------------------------------------
 const list = async (req, res) => {
   try {
-    const users = await db('users')
-      .select(
-        'id',
-        'name',
-        'email',
-        'serie',
-        'turma',
-        'role',
-        'created_at'
-      )
-      .where({
-        role: 'student',
-      })
-      .orderBy('name', 'asc')
+    const page = Math.max(parseInt(req.query.page) || 1, 1)
+    const limit = Math.min(Math.max(parseInt(req.query.limit) || 20, 1), 100)
+    const search = req.query.search ? String(req.query.search).trim() : ''
 
-    return res.json(users)
+    let query = db('users').where({ role: 'student' })
+
+    if (search) {
+      query = query.where((qb) => {
+        qb.whereILike('name', `%${search}%`).orWhereILike('email', `%${search}%`)
+      })
+    }
+
+    const [{ count }] = await query.clone().count('* as count')
+
+    const users = await query
+      .clone()
+      .select('id', 'name', 'email', 'serie', 'turma', 'role', 'created_at')
+      .orderBy('name', 'asc')
+      .limit(limit)
+      .offset((page - 1) * limit)
+
+    return res.json({
+      data: users,
+      page,
+      limit,
+      total: Number(count),
+      totalPages: Math.max(Math.ceil(Number(count) / limit), 1),
+    })
   } catch (err) {
     console.error(err)
 

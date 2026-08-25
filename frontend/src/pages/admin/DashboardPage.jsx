@@ -12,7 +12,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     Promise.all([api.get('/users/reports/summary'), api.get('/orders')])
-      .then(([s, o]) => { setSummary(s.data); setRecentOrders(o.data.slice(0, 8)) })
+      .then(([s, o]) => { setSummary(s.data); setRecentOrders(o.data.data.slice(0, 8)) })
       .finally(() => setLoading(false))
   }, [])
 
