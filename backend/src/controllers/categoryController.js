@@ -1,4 +1,5 @@
 import db from '../config/database.js'
+import { sanitizeText } from '../utils/validate.js'
 
 // ----------------------------------------------------------
 // GET /api/categories
@@ -17,8 +18,14 @@ const list = async (req, res) => {
 // POST /api/categories
 // ----------------------------------------------------------
 const create = async (req, res) => {
-  const name = req.body.name ? String(req.body.name).trim() : ''
-  const icon = req.body.icon || null
+  const nameResult = sanitizeText(req.body.name, { max: 50 })
+  const iconResult = sanitizeText(req.body.icon, { max: 8 })
+
+  if (nameResult.error) return res.status(400).json({ error: `Nome: ${nameResult.error}` })
+  if (iconResult.error) return res.status(400).json({ error: `Ícone: ${iconResult.error}` })
+
+  const name = nameResult.value || ''
+  const icon = iconResult.value || null
 
   if (!name) {
     return res.status(400).json({ error: 'Nome da categoria é obrigatório.' })
@@ -48,8 +55,14 @@ const create = async (req, res) => {
 // ----------------------------------------------------------
 const update = async (req, res) => {
   const { id } = req.params
-  const name = req.body.name !== undefined ? String(req.body.name).trim() : undefined
-  const icon = req.body.icon
+  const nameResult = sanitizeText(req.body.name, { max: 50 })
+  const iconResult = sanitizeText(req.body.icon, { max: 8 })
+
+  if (nameResult.error) return res.status(400).json({ error: `Nome: ${nameResult.error}` })
+  if (iconResult.error) return res.status(400).json({ error: `Ícone: ${iconResult.error}` })
+
+  const name = nameResult.value
+  const icon = iconResult.value
 
   if (name !== undefined && !name) {
     return res.status(400).json({ error: 'Nome da categoria não pode ser vazio.' })

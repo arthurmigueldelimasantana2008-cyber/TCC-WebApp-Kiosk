@@ -1,4 +1,5 @@
 import db from '../config/database.js'
+import { sanitizeText } from '../utils/validate.js'
 
 // ----------------------------------------------------------
 // GET /api/products
@@ -80,6 +81,13 @@ const create = async (req, res) => {
     })
   }
 
+  const nameResult = sanitizeText(name, { max: 100 })
+  const descResult = sanitizeText(description, { max: 300 })
+
+  if (nameResult.error) return res.status(400).json({ error: `Nome: ${nameResult.error}` })
+  if (descResult.error) return res.status(400).json({ error: `Descrição: ${descResult.error}` })
+  if (!nameResult.value) return res.status(400).json({ error: 'Nome não pode ser vazio.' })
+
   try {
     let categoryId = category_id || null
 
@@ -92,8 +100,8 @@ const create = async (req, res) => {
 
     const [{ id }] = await db('products')
       .insert({
-        name,
-        description: description || '',
+        name: nameResult.value,
+        description: descResult.value || '',
         price: parseFloat(price),
         stock: stockValue,
         min_stock: parseInt(min_stock) || 5,
@@ -145,6 +153,13 @@ const update = async (req, res) => {
     })
   }
 
+  const nameResult = sanitizeText(name, { max: 100 })
+  const descResult = sanitizeText(description, { max: 300 })
+
+  if (nameResult.error) return res.status(400).json({ error: `Nome: ${nameResult.error}` })
+  if (descResult.error) return res.status(400).json({ error: `Descrição: ${descResult.error}` })
+  if (name !== undefined && !nameResult.value) return res.status(400).json({ error: 'Nome não pode ser vazio.' })
+
   try {
     const product = await db('products')
       .where({ id })
@@ -164,11 +179,11 @@ const update = async (req, res) => {
     await db('products')
       .where({ id })
       .update({
-        name: name || product.name,
+        name: nameResult.value || product.name,
 
         description:
-          description !== undefined
-            ? description
+          descResult.value !== undefined
+            ? descResult.value
             : product.description,
 
         price:

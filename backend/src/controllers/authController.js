@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 
 import db from '../config/database.js'
+import { sanitizeText } from '../utils/validate.js'
 
 // ----------------------------------------------------------
 // ACCESS TOKEN
@@ -117,16 +118,23 @@ const login = async (req, res) => {
 // POST /api/auth/register
 // ----------------------------------------------------------
 const register = async (req, res) => {
-  const {
-    name,
-    password,
-    serie,
-    turma,
-  } = req.body
+  const { password } = req.body
 
   const email = req.body.email
     ? String(req.body.email).trim().toLowerCase()
     : ''
+
+  const nameResult = sanitizeText(req.body.name, { max: 100 })
+  const serieResult = sanitizeText(req.body.serie, { max: 20 })
+  const turmaResult = sanitizeText(req.body.turma, { max: 20 })
+
+  if (nameResult.error) return res.status(400).json({ error: `Nome: ${nameResult.error}` })
+  if (serieResult.error) return res.status(400).json({ error: `Série: ${serieResult.error}` })
+  if (turmaResult.error) return res.status(400).json({ error: `Turma: ${turmaResult.error}` })
+
+  const name = nameResult.value
+  const serie = serieResult.value
+  const turma = turmaResult.value
 
   if (
     !name ||
