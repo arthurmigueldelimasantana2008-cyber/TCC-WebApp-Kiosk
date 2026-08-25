@@ -4,7 +4,11 @@ import db from '../config/database.js'
 // Verifica horário
 // ----------------------------------------------------------
 const isCantinhaAberta = () => {
-  const agora = new Date()
+  const agora = new Date(
+    new Date().toLocaleString('en-US', {
+      timeZone: 'America/Sao_Paulo',
+    })
+  )
 
   const horas = agora.getHours()
   const minutos = agora.getMinutes()
@@ -23,9 +27,10 @@ const isCantinhaAberta = () => {
 // ----------------------------------------------------------
 // Número do pedido
 // ----------------------------------------------------------
-const gerarNumeroPedido = async () => {
-  const ultimoPedido = await db('orders')
+const gerarNumeroPedido = async (trx) => {
+  const ultimoPedido = await trx('orders')
     .orderBy('id', 'desc')
+    .forUpdate()
     .first()
 
   const proximoNumero = ultimoPedido
@@ -133,16 +138,18 @@ const create = async (req, res) => {
     }
 
     const orderNumber =
-      await gerarNumeroPedido()
+      await gerarNumeroPedido(trx)
 
-    const [orderId] = await trx('orders').insert({
-      user_id: req.user.id,
-      order_number: orderNumber,
-      total: totalPedido,
-      status: 'recebido',
-      payment_method:
-        payment_method || 'dinheiro',
-    })
+    const [{ id: orderId }] = await trx('orders')
+      .insert({
+        user_id: req.user.id,
+        order_number: orderNumber,
+        total: totalPedido,
+        status: 'recebido',
+        payment_method:
+          payment_method || 'dinheiro',
+      })
+      .returning('id')
 
     for (const {
       produto,

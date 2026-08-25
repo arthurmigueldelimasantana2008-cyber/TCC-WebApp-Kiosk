@@ -71,16 +71,18 @@ const create = async (req, res) => {
   try {
     const stockValue = parseInt(stock) || 0
 
-    const [id] = await db('products').insert({
-      name,
-      description: description || '',
-      price: parseFloat(price),
-      stock: stockValue,
-      min_stock: parseInt(min_stock) || 5,
-      category: category || 'Geral',
-      image: image || '🍽️',
-      available: stockValue > 0,
-    })
+    const [{ id }] = await db('products')
+      .insert({
+        name,
+        description: description || '',
+        price: parseFloat(price),
+        stock: stockValue,
+        min_stock: parseInt(min_stock) || 5,
+        category: category || 'Geral',
+        image: image || '🍽️',
+        available: stockValue > 0,
+      })
+      .returning('id')
 
     const product = await db('products')
       .where({ id })

@@ -117,10 +117,7 @@ const addEmail = async (req, res) => {
       message: 'Email adicionado.',
     })
   } catch (err) {
-    if (
-      err.message &&
-      err.message.includes('UNIQUE')
-    ) {
+    if (err.code === '23505') {
       return res.status(409).json({
         error:
           'Email já está na lista.',
@@ -279,6 +276,40 @@ const summary = async (req, res) => {
         )
         .count('* as total')
 
+    const [totalAlunos] =
+      await db('users')
+        .where({ role: 'student' })
+        .count('* as total')
+
+    const statusCountsRows =
+      await db('orders')
+        .select('status')
+        .count('* as total')
+        .groupBy('status')
+
+    const status_counts = statusCountsRows.map((row) => ({
+      status: row.status,
+      total: Number(row.total),
+    }))
+
+    const top_produtos =
+      await db('order_items')
+        .select('product_name')
+        .sum('quantity as total_vendido')
+        .groupBy('product_name')
+        .orderBy('total_vendido', 'desc')
+        .limit(5)
+
+    const esgotados =
+      await db('products')
+        .where({ stock: 0 })
+        .select('id', 'name', 'stock', 'min_stock')
+
+    const baixoEstoque =
+      await db('products')
+        .whereRaw('stock > 0 AND stock <= min_stock')
+        .select('id', 'name', 'stock', 'min_stock')
+
     return res.json({
       receita_total:
         receitaTotal?.valor || 0,
@@ -288,6 +319,21 @@ const summary = async (req, res) => {
 
       pedidos_hoje:
         pedidosHoje?.total || 0,
+
+      total_alunos:
+        Number(totalAlunos?.total) || 0,
+
+      status_counts,
+
+      top_produtos: top_produtos.map((p) => ({
+        product_name: p.product_name,
+        total_vendido: Number(p.total_vendido),
+      })),
+
+      alerta_estoque: {
+        esgotado: esgotados,
+        baixo: baixoEstoque,
+      },
     })
   } catch (err) {
     console.error(err)
