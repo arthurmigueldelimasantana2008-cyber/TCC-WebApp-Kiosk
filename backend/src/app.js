@@ -3,6 +3,8 @@ dotenv.config()
 
 import express from 'express'
 import cors from 'cors'
+import helmet from 'helmet'
+import rateLimit from 'express-rate-limit'
 
 import db from './config/database.js'
 
@@ -14,10 +16,22 @@ import setupRoutes from './routes/setup.js'
 
 const app = express()
 
+app.use(helmet())
+
 app.use(cors({
   origin: process.env.FRONTEND_URL || '*',
   credentials: true,
 }))
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: { error: 'Muitas tentativas. Tente novamente em alguns minutos.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+})
+
+app.use('/api/auth', authLimiter)
 
 app.use(express.json())
 
