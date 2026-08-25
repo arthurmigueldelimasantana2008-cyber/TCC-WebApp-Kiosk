@@ -1,6 +1,23 @@
 import dotenv from 'dotenv'
 dotenv.config()
 
+const requiredEnvVars = ['JWT_SECRET', 'JWT_REFRESH_SECRET', 'DATABASE_URL']
+
+const missingEnvVars = requiredEnvVars.filter((key) => !process.env[key])
+
+if (missingEnvVars.length > 0) {
+  console.error(
+    `❌ Variáveis de ambiente obrigatórias ausentes: ${missingEnvVars.join(', ')}`
+  )
+  process.exit(1)
+}
+
+if (!process.env.FRONTEND_URL) {
+  console.warn(
+    '⚠️  FRONTEND_URL não definida — CORS vai aceitar requisições de qualquer origem (*). Defina em produção.'
+  )
+}
+
 import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'

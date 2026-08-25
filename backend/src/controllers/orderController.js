@@ -76,24 +76,30 @@ const create = async (req, res) => {
     })
   }
 
-  // Validação de geolocalização no backend: se o cliente enviou lat/lng e há
-  // um polígono configurado, o pedido só é aceito se o ponto estiver dentro
-  // da área da escola. Impede que um cliente adulterado finja estar "ok".
-  if (latitude !== undefined && longitude !== undefined) {
-    const polygon = await db('geo_polygon').orderBy('order_index', 'asc')
+  // Validação de geolocalização no backend: se a escola já configurou um
+  // polígono (>= 3 pontos), a coordenada passa a ser obrigatória e o pedido
+  // só é aceito se o ponto estiver dentro da área. Sem polígono configurado,
+  // não há checagem (comportamento permissivo para escolas que ainda não
+  // configuraram a área).
+  const polygon = await db('geo_polygon').orderBy('order_index', 'asc')
 
-    if (polygon.length >= 3) {
-      const dentro = pontoEstaNoPoligono(
-        parseFloat(latitude),
-        parseFloat(longitude),
-        polygon
-      )
+  if (polygon.length >= 3) {
+    if (latitude === undefined || longitude === undefined) {
+      return res.status(400).json({
+        error: 'Verifique sua localização antes de finalizar o pedido.',
+      })
+    }
 
-      if (!dentro) {
-        return res.status(400).json({
-          error: 'Você precisa estar dentro da área da escola para finalizar o pedido.',
-        })
-      }
+    const dentro = pontoEstaNoPoligono(
+      parseFloat(latitude),
+      parseFloat(longitude),
+      polygon
+    )
+
+    if (!dentro) {
+      return res.status(400).json({
+        error: 'Você precisa estar dentro da área da escola para finalizar o pedido.',
+      })
     }
   }
 
