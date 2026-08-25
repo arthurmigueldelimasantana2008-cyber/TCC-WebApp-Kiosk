@@ -19,6 +19,22 @@ router.get('/setup-seed', async (req, res) => {
     await db('users').del()
     await db('authorized_emails').del()
 
+    const nomesCategorias = ['Lanches', 'Bebidas', 'Doces', 'Saudável']
+    const categoriasExistentes = await db('categories').whereIn('name', nomesCategorias)
+    const faltando = nomesCategorias.filter(
+      (n) => !categoriasExistentes.some((c) => c.name === n)
+    )
+
+    if (faltando.length > 0) {
+      const [{ maxOrder }] = await db('categories').max('order_index as maxOrder')
+      await db('categories').insert(
+        faltando.map((name, i) => ({ name, order_index: (maxOrder ?? -1) + 1 + i }))
+      )
+    }
+
+    const categorias = await db('categories').whereIn('name', nomesCategorias)
+    const catId = Object.fromEntries(categorias.map((c) => [c.name, c.id]))
+
     await db('authorized_emails').insert([
       { email: 'ana@aluno.etec.sp.gov.br' },
       { email: 'carlos@aluno.etec.sp.gov.br' },
@@ -47,14 +63,14 @@ router.get('/setup-seed', async (req, res) => {
     ])
 
     await db('products').insert([
-      { name: 'Pão de Queijo', description: 'Crocante por fora, macio por dentro', price: 4.50, stock: 30, min_stock: 5, category: 'Lanches', image: '🧀', available: true },
-      { name: 'Coxinha de Frango', description: 'Artesanal com catupiry', price: 6.00, stock: 20, min_stock: 5, category: 'Lanches', image: '🍗', available: true },
-      { name: 'Suco de Laranja', description: 'Natural espremido na hora, 300ml', price: 5.00, stock: 15, min_stock: 3, category: 'Bebidas', image: '🍊', available: true },
-      { name: 'Água Mineral', description: 'Sem gás, 500ml', price: 2.50, stock: 50, min_stock: 10, category: 'Bebidas', image: '💧', available: true },
-      { name: 'Sanduíche Natural', description: 'Pão integral, peito de peru, queijo e alface', price: 9.00, stock: 10, min_stock: 3, category: 'Lanches', image: '🥪', available: true },
-      { name: 'Brigadeiro', description: 'Chocolate belga artesanal', price: 3.50, stock: 25, min_stock: 5, category: 'Doces', image: '🍫', available: true },
-      { name: 'Café', description: 'Coado tradicional, 150ml', price: 3.00, stock: 0, min_stock: 5, category: 'Bebidas', image: '☕', available: false },
-      { name: 'Iogurte com Granola', description: 'Iogurte grego com granola e mel', price: 7.50, stock: 8, min_stock: 3, category: 'Saudável', image: '🥛', available: true },
+      { name: 'Pão de Queijo', description: 'Crocante por fora, macio por dentro', price: 4.50, stock: 30, min_stock: 5, category_id: catId['Lanches'], image: '🧀', available: true },
+      { name: 'Coxinha de Frango', description: 'Artesanal com catupiry', price: 6.00, stock: 20, min_stock: 5, category_id: catId['Lanches'], image: '🍗', available: true },
+      { name: 'Suco de Laranja', description: 'Natural espremido na hora, 300ml', price: 5.00, stock: 15, min_stock: 3, category_id: catId['Bebidas'], image: '🍊', available: true },
+      { name: 'Água Mineral', description: 'Sem gás, 500ml', price: 2.50, stock: 50, min_stock: 10, category_id: catId['Bebidas'], image: '💧', available: true },
+      { name: 'Sanduíche Natural', description: 'Pão integral, peito de peru, queijo e alface', price: 9.00, stock: 10, min_stock: 3, category_id: catId['Lanches'], image: '🥪', available: true },
+      { name: 'Brigadeiro', description: 'Chocolate belga artesanal', price: 3.50, stock: 25, min_stock: 5, category_id: catId['Doces'], image: '🍫', available: true },
+      { name: 'Café', description: 'Coado tradicional, 150ml', price: 3.00, stock: 0, min_stock: 5, category_id: catId['Bebidas'], image: '☕', available: false },
+      { name: 'Iogurte com Granola', description: 'Iogurte grego com granola e mel', price: 7.50, stock: 8, min_stock: 3, category_id: catId['Saudável'], image: '🥛', available: true },
     ])
 
     res.json({

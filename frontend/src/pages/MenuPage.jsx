@@ -25,11 +25,11 @@ export default function MenuPage() {
       .finally(() => setLoading(false))
   }, [])
 
-  const categories = useMemo(() => ['Todos', ...new Set(products.map(p => p.category).filter(Boolean))], [products])
+  const categories = useMemo(() => ['Todos', ...new Set(products.map(p => p.category_name).filter(Boolean))], [products])
 
   const filtered = useMemo(() =>
     products.filter(p =>
-      (cat === 'Todos' || p.category === cat) &&
+      (cat === 'Todos' || p.category_name === cat) &&
       p.name.toLowerCase().includes(search.toLowerCase())
     ), [products, cat, search])
 
@@ -127,7 +127,7 @@ function ProductCard({ product: p, onAdd }) {
         <div>
           <div className="flex items-start justify-between gap-2">
             <h3 className="font-semibold text-gray-900 text-sm leading-snug">{p.name}</h3>
-            {p.category && <span className="text-[10px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded font-medium flex-shrink-0">{p.category}</span>}
+            {p.category_name && <span className="text-[10px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded font-medium flex-shrink-0">{p.category_name}</span>}
           </div>
           {p.description && <p className="text-xs text-gray-500 mt-1 leading-relaxed line-clamp-2">{p.description}</p>}
         </div>

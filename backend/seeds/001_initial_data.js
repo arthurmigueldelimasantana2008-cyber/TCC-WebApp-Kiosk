@@ -5,9 +5,17 @@ export async function seed(knex) {
   await knex('order_items').del()
   await knex('orders').del()
   await knex('products').del()
+  await knex('categories').del()
   await knex('geo_polygon').del()
   await knex('users').del()
   await knex('authorized_emails').del()
+
+  const [lanches, bebidas] = await knex('categories')
+    .insert([
+      { name: 'Lanches', order_index: 0 },
+      { name: 'Bebidas', order_index: 1 },
+    ])
+    .returning(['id', 'name'])
 
   await knex('authorized_emails').insert([
     { email: 'ana@aluno.etec.sp.gov.br' },
@@ -44,7 +52,7 @@ export async function seed(knex) {
       price: 4.5,
       stock: 30,
       min_stock: 5,
-      category: 'Lanches',
+      category_id: lanches.id,
       image: '🧀',
       available: true,
     },
@@ -55,7 +63,7 @@ export async function seed(knex) {
       price: 6,
       stock: 20,
       min_stock: 5,
-      category: 'Lanches',
+      category_id: lanches.id,
       image: '🍗',
       available: true,
     },
@@ -66,7 +74,7 @@ export async function seed(knex) {
       price: 2.5,
       stock: 50,
       min_stock: 10,
-      category: 'Bebidas',
+      category_id: bebidas.id,
       image: '💧',
       available: true,
     },

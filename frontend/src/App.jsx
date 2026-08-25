@@ -10,6 +10,7 @@ import CartPage from './pages/CartPage'
 import MyOrdersPage from './pages/MyOrdersPage'
 import DashboardPage from './pages/admin/DashboardPage'
 import ProductsPage from './pages/admin/ProductsPage'
+import CategoriesPage from './pages/admin/CategoriesPage'
 import OrdersPage from './pages/admin/OrdersPage'
 import UsersPage from './pages/admin/UsersPage'
 import EmailsPage from './pages/admin/EmailsPage'
@@ -49,6 +50,7 @@ const AppRoutes = () => {
       <Route path="/admin" element={<Guard adminOnly><AdminLayout /></Guard>}>
         <Route index element={<DashboardPage />} />
         <Route path="products" element={<ProductsPage />} />
+        <Route path="categories" element={<CategoriesPage />} />
         <Route path="orders" element={<OrdersPage />} />
         <Route path="users" element={<UsersPage />} />
         <Route path="emails" element={<EmailsPage />} />

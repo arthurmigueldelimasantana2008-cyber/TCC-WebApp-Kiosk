@@ -27,6 +27,7 @@ import db from './config/database.js'
 
 import authRoutes from './routes/auth.js'
 import productRoutes from './routes/products.js'
+import categoryRoutes from './routes/categories.js'
 import orderRoutes from './routes/orders.js'
 import userRoutes from './routes/users.js'
 import setupRoutes from './routes/setup.js'
@@ -58,6 +59,7 @@ app.use(express.urlencoded({
 
 app.use('/api/auth', authRoutes)
 app.use('/api/products', productRoutes)
+app.use('/api/categories', categoryRoutes)
 app.use('/api/orders', orderRoutes)
 app.use('/api/users', userRoutes)
 app.use('/api', setupRoutes)

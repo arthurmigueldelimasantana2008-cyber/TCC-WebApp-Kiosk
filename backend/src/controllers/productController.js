@@ -6,8 +6,14 @@ import db from '../config/database.js'
 const list = async (req, res) => {
   try {
     const products = await db('products')
-      .orderBy('category', 'asc')
-      .orderBy('name', 'asc')
+      .leftJoin('categories', 'products.category_id', '=', 'categories.id')
+      .select(
+        'products.*',
+        'categories.name as category_name',
+        'categories.icon as category_icon'
+      )
+      .orderBy('categories.order_index', 'asc')
+      .orderBy('products.name', 'asc')
 
     return res.json(products)
   } catch (err) {
@@ -25,7 +31,13 @@ const list = async (req, res) => {
 const getById = async (req, res) => {
   try {
     const product = await db('products')
-      .where({ id: req.params.id })
+      .leftJoin('categories', 'products.category_id', '=', 'categories.id')
+      .select(
+        'products.*',
+        'categories.name as category_name',
+        'categories.icon as category_icon'
+      )
+      .where({ 'products.id': req.params.id })
       .first()
 
     if (!product) {
@@ -52,7 +64,7 @@ const create = async (req, res) => {
     price,
     stock,
     min_stock,
-    category,
+    category_id,
     image,
   } = req.body
 
@@ -69,6 +81,13 @@ const create = async (req, res) => {
   }
 
   try {
+    let categoryId = category_id || null
+
+    if (!categoryId) {
+      const geral = await db('categories').where({ name: 'Geral' }).first()
+      categoryId = geral?.id || null
+    }
+
     const stockValue = parseInt(stock) || 0
 
     const [{ id }] = await db('products')
@@ -78,14 +97,16 @@ const create = async (req, res) => {
         price: parseFloat(price),
         stock: stockValue,
         min_stock: parseInt(min_stock) || 5,
-        category: category || 'Geral',
+        category_id: categoryId,
         image: image || '🍽️',
         available: stockValue > 0,
       })
       .returning('id')
 
     const product = await db('products')
-      .where({ id })
+      .leftJoin('categories', 'products.category_id', '=', 'categories.id')
+      .select('products.*', 'categories.name as category_name', 'categories.icon as category_icon')
+      .where({ 'products.id': id })
       .first()
 
     return res.status(201).json(product)
@@ -108,7 +129,7 @@ const update = async (req, res) => {
     price,
     stock,
     min_stock,
-    category,
+    category_id,
     image,
     available,
   } = req.body
@@ -162,7 +183,10 @@ const update = async (req, res) => {
             ? parseInt(min_stock)
             : product.min_stock,
 
-        category: category || product.category,
+        category_id:
+          category_id !== undefined
+            ? category_id
+            : product.category_id,
 
         image: image || product.image,
 
@@ -173,7 +197,9 @@ const update = async (req, res) => {
       })
 
     const updated = await db('products')
-      .where({ id })
+      .leftJoin('categories', 'products.category_id', '=', 'categories.id')
+      .select('products.*', 'categories.name as category_name', 'categories.icon as category_icon')
+      .where({ 'products.id': id })
       .first()
 
     return res.json(updated)
