@@ -195,10 +195,12 @@ const mine = async (req, res) => {
       .where({ user_id: req.user.id })
       .orderBy('created_at', 'desc')
 
-    for (const pedido of pedidos) {
-      pedido.items = await db('order_items')
-        .where({ order_id: pedido.id })
-    }
+    const orderIds = pedidos.map((p) => p.id)
+    const allItems = await db('order_items').whereIn('order_id', orderIds)
+
+    pedidos.forEach((pedido) => {
+      pedido.items = allItems.filter((item) => item.order_id === pedido.id)
+    })
 
     return res.json(pedidos)
   } catch (err) {
@@ -233,10 +235,12 @@ const listAll = async (req, res) => {
 
     const pedidos = await query
 
-    for (const pedido of pedidos) {
-      pedido.items = await db('order_items')
-        .where({ order_id: pedido.id })
-    }
+    const orderIds = pedidos.map((p) => p.id)
+    const allItems = await db('order_items').whereIn('order_id', orderIds)
+
+    pedidos.forEach((pedido) => {
+      pedido.items = allItems.filter((item) => item.order_id === pedido.id)
+    })
 
     return res.json(pedidos)
   } catch (err) {
