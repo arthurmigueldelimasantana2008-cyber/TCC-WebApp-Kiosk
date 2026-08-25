@@ -62,7 +62,7 @@ const create = async (req, res) => {
     })
   }
 
-  if (isNaN(price) || price < 0) {
+  if (isNaN(price) || price <= 0) {
     return res.status(400).json({
       error: 'Preço inválido.',
     })
