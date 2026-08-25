@@ -3,6 +3,7 @@ import { useOrders } from '../../hooks/useOrders'
 import { useToast } from '../../hooks/useToast'
 import Toast from '../../components/ui/Toast'
 import Badge from '../../components/ui/Badge'
+import Modal from '../../components/ui/Modal'
 import EmptyState from '../../components/ui/EmptyState'
 import { SkeletonTable } from '../../components/ui/Skeleton'
 import { formatCurrency, formatDateTime, ORDER_STATUS, STATUS_BADGE_VARIANT, NEXT_STATUS } from '../../utils/formatters'
@@ -13,12 +14,15 @@ const FILTERS = [
   { value: 'preparando', label: 'Preparando' },
   { value: 'pronto', label: 'Pronto' },
   { value: 'entregue', label: 'Entregue' },
+  { value: 'cancelado', label: 'Cancelado' },
 ]
 
 export default function OrdersPage() {
-  const { orders, loading, fetchOrders, advanceStatus } = useOrders({ adminAll: true })
+  const { orders, loading, fetchOrders, advanceStatus, cancelOrder } = useOrders({ adminAll: true })
   const { toast, showToast, hideToast } = useToast()
   const [filter, setFilter] = useState('')
+  const [toCancel, setToCancel] = useState(null)
+  const [cancelling, setCancelling] = useState(false)
 
   const handleFilter = (value) => {
     setFilter(value)
@@ -31,6 +35,19 @@ export default function OrdersPage() {
       showToast(`Status atualizado para "${ORDER_STATUS[status]?.label}"`)
     } catch {
       showToast('Erro ao atualizar status.', 'error')
+    }
+  }
+
+  const confirmCancel = async () => {
+    setCancelling(true)
+    try {
+      await cancelOrder(toCancel.id)
+      showToast('Pedido cancelado e estoque restaurado.')
+      setToCancel(null)
+    } catch (err) {
+      showToast(err.response?.data?.error || 'Erro ao cancelar pedido.', 'error')
+    } finally {
+      setCancelling(false)
     }
   }
 
@@ -100,6 +117,13 @@ export default function OrdersPage() {
                         → {ORDER_STATUS[next]?.label}
                       </button>
                     )}
+                    {!['entregue', 'cancelado'].includes(order.status) && (
+                      <button
+                        onClick={() => setToCancel(order)}
+                        className="btn-ghost text-xs h-8 px-3 text-red-600 hover:bg-red-50">
+                        Cancelar
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -120,6 +144,18 @@ export default function OrdersPage() {
           })}
         </div>
       )}
+
+      <Modal
+        open={!!toCancel}
+        title="Cancelar pedido"
+        description={toCancel ? `Cancelar o pedido #${toCancel.order_number}? O estoque dos itens será restaurado. Essa ação não pode ser desfeita.` : ''}
+        confirmLabel="Cancelar pedido"
+        cancelLabel="Voltar"
+        variant="danger"
+        loading={cancelling}
+        onConfirm={confirmCancel}
+        onCancel={() => setToCancel(null)}
+      />
 
       {toast && <Toast {...toast} onClose={hideToast} />}
     </div>

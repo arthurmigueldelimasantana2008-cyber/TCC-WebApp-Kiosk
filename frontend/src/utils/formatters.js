@@ -19,10 +19,11 @@ export const ORDER_STATUS = {
   preparando: { label: 'Preparando', dot: 'bg-amber-500', border: 'border-l-amber-500' },
   pronto:     { label: 'Pronto',     dot: 'bg-green-500', border: 'border-l-green-500' },
   entregue:   { label: 'Entregue',   dot: 'bg-gray-400',  border: 'border-l-gray-300' },
+  cancelado:  { label: 'Cancelado',  dot: 'bg-red-500',   border: 'border-l-red-300' },
 }
 
 export const STATUS_BADGE_VARIANT = {
-  recebido: 'blue', preparando: 'amber', pronto: 'green', entregue: 'gray',
+  recebido: 'blue', preparando: 'amber', pronto: 'green', entregue: 'gray', cancelado: 'red',
 }
 
 export const NEXT_STATUS = {

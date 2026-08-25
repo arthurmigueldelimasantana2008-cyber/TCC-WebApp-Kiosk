@@ -1,17 +1,36 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useOrders } from '../hooks/useOrders'
+import { useToast } from '../hooks/useToast'
 import { SkeletonTable } from '../components/ui/Skeleton'
 import EmptyState from '../components/ui/EmptyState'
 import Badge from '../components/ui/Badge'
+import Modal from '../components/ui/Modal'
+import Toast from '../components/ui/Toast'
 import { formatCurrency, formatDateTime, ORDER_STATUS, STATUS_BADGE_VARIANT } from '../utils/formatters'
 
 export default function MyOrdersPage() {
-  const { orders, loading, fetchOrders } = useOrders({ adminAll: false })
+  const { orders, loading, fetchOrders, cancelOrder } = useOrders({ adminAll: false })
+  const { toast, showToast, hideToast } = useToast()
+  const [toCancel, setToCancel] = useState(null)
+  const [cancelling, setCancelling] = useState(false)
 
   useEffect(() => {
     const interval = setInterval(fetchOrders, 30000)
     return () => clearInterval(interval)
   }, [fetchOrders])
+
+  const confirmCancel = async () => {
+    setCancelling(true)
+    try {
+      await cancelOrder(toCancel.id)
+      showToast('Pedido cancelado.')
+      setToCancel(null)
+    } catch (err) {
+      showToast(err.response?.data?.error || 'Erro ao cancelar pedido.', 'error')
+    } finally {
+      setCancelling(false)
+    }
+  }
 
   return (
     <div className="space-y-5">
@@ -79,10 +98,32 @@ export default function MyOrdersPage() {
                   </div>
                 </div>
               )}
+
+              {order.status === 'recebido' && (
+                <div className="mt-3">
+                  <button onClick={() => setToCancel(order)} className="btn-ghost text-xs text-red-600 hover:bg-red-50">
+                    Cancelar pedido
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>
       )}
+
+      <Modal
+        open={!!toCancel}
+        title="Cancelar pedido"
+        description={toCancel ? `Tem certeza que deseja cancelar o pedido #${toCancel.order_number}? Essa ação não pode ser desfeita.` : ''}
+        confirmLabel="Cancelar pedido"
+        cancelLabel="Voltar"
+        variant="danger"
+        loading={cancelling}
+        onConfirm={confirmCancel}
+        onCancel={() => setToCancel(null)}
+      />
+
+      {toast && <Toast {...toast} onClose={hideToast} />}
     </div>
   )
 }

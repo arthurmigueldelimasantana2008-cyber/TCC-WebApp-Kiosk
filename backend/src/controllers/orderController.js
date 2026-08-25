@@ -324,9 +324,75 @@ const updateStatus = async (req, res) => {
   }
 }
 
+// ----------------------------------------------------------
+// PATCH /api/orders/:id/cancel
+// ----------------------------------------------------------
+const cancel = async (req, res) => {
+  const { id } = req.params
+
+  const trx = await db.transaction()
+
+  try {
+    const pedido = await trx('orders').where({ id }).forUpdate().first()
+
+    if (!pedido) {
+      await trx.rollback()
+      return res.status(404).json({ error: 'Pedido não encontrado.' })
+    }
+
+    const isAdmin = req.user.role === 'admin'
+    const isDono = pedido.user_id === req.user.id
+
+    if (!isAdmin && !isDono) {
+      await trx.rollback()
+      return res.status(403).json({ error: 'Você não pode cancelar este pedido.' })
+    }
+
+    if (['entregue', 'cancelado'].includes(pedido.status)) {
+      await trx.rollback()
+      return res.status(400).json({
+        error: `Pedido "${pedido.status}" não pode ser cancelado.`,
+      })
+    }
+
+    // Aluno só pode cancelar enquanto o pedido não entrou em preparo.
+    if (!isAdmin && pedido.status !== 'recebido') {
+      await trx.rollback()
+      return res.status(400).json({
+        error: 'Este pedido já está em preparo. Peça para um administrador cancelar.',
+      })
+    }
+
+    const itens = await trx('order_items').where({ order_id: id })
+
+    for (const item of itens) {
+      if (!item.product_id) continue
+
+      await trx('products')
+        .where({ id: item.product_id })
+        .update({
+          stock: trx.raw('stock + ?', [item.quantity]),
+          available: true,
+        })
+    }
+
+    await trx('orders').where({ id }).update({ status: 'cancelado' })
+
+    await trx.commit()
+
+    return res.json({ message: 'Pedido cancelado.', status: 'cancelado' })
+  } catch (err) {
+    await trx.rollback()
+    console.error(err)
+
+    return res.status(500).json({ error: 'Erro ao cancelar pedido.' })
+  }
+}
+
 export {
   create,
   mine,
   listAll,
   updateStatus,
+  cancel,
 }

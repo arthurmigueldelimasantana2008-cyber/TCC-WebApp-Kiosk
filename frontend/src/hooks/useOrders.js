@@ -31,5 +31,10 @@ export const useOrders = ({ adminAll = false } = {}) => {
     setOrders((p) => p.map((o) => o.id === id ? { ...o, status } : o))
   }
 
-  return { orders, loading, error, fetchOrders, createOrder, advanceStatus }
+  const cancelOrder = async (id) => {
+    await api.patch(`/orders/${id}/cancel`)
+    setOrders((p) => p.map((o) => o.id === id ? { ...o, status: 'cancelado' } : o))
+  }
+
+  return { orders, loading, error, fetchOrders, createOrder, advanceStatus, cancelOrder }
 }

@@ -224,10 +224,12 @@ const summary = async (req, res) => {
 
     const [receitaTotal] =
       await db('orders')
+        .whereNot({ status: 'cancelado' })
         .sum('total as valor')
 
     const [receitaHoje] =
       await db('orders')
+        .whereNot({ status: 'cancelado' })
         .whereRaw(
           'DATE(created_at) = ?',
           [hoje]
@@ -236,6 +238,7 @@ const summary = async (req, res) => {
 
     const [pedidosHoje] =
       await db('orders')
+        .whereNot({ status: 'cancelado' })
         .whereRaw(
           'DATE(created_at) = ?',
           [hoje]
@@ -260,9 +263,11 @@ const summary = async (req, res) => {
 
     const top_produtos =
       await db('order_items')
-        .select('product_name')
-        .sum('quantity as total_vendido')
-        .groupBy('product_name')
+        .join('orders', 'order_items.order_id', '=', 'orders.id')
+        .whereNot('orders.status', 'cancelado')
+        .select('order_items.product_name')
+        .sum('order_items.quantity as total_vendido')
+        .groupBy('order_items.product_name')
         .orderBy('total_vendido', 'desc')
         .limit(5)
 
