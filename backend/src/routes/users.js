@@ -13,6 +13,7 @@ import {
   removeEmail,
   importEmails,
   summary,
+  periodReport,
   getPolygon,
   savePolygon,
   checkLocation,
@@ -54,6 +55,8 @@ router.post(
 )
 
 router.get('/reports/summary', auth, adminOnly, summary)
+
+router.get('/reports/period', auth, adminOnly, periodReport)
 
 router.get('/geo/polygon', auth, getPolygon)
 

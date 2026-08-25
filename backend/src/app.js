@@ -14,7 +14,7 @@ if (missingEnvVars.length > 0) {
 
 if (!process.env.FRONTEND_URL) {
   console.warn(
-    '⚠️  FRONTEND_URL não definida — CORS vai aceitar requisições de qualquer origem (*). Defina em produção.'
+    '⚠️  FRONTEND_URL não definida — CORS vai bloquear todas as origens cross-origin até ela ser definida.'
   )
 }
 
@@ -37,7 +37,7 @@ const app = express()
 app.use(helmet())
 
 app.use(cors({
-  origin: process.env.FRONTEND_URL || '*',
+  origin: process.env.FRONTEND_URL || false,
   credentials: true,
 }))
 

@@ -329,6 +329,66 @@ const summary = async (req, res) => {
 }
 
 // ----------------------------------------------------------
+// GET /api/users/reports/period
+// ----------------------------------------------------------
+const periodReport = async (req, res) => {
+  const { from, to } = req.query
+
+  if (!from || !to) {
+    return res.status(400).json({ error: 'Informe o período (from e to).' })
+  }
+
+  try {
+    const pedidosQuery = db('orders')
+      .whereNot({ status: 'cancelado' })
+      .whereRaw('DATE(created_at) BETWEEN ? AND ?', [from, to])
+
+    const [receita] = await pedidosQuery.clone().sum('total as valor')
+    const [pedidos] = await pedidosQuery.clone().count('* as total')
+
+    const porDia = await pedidosQuery
+      .clone()
+      .select(db.raw('DATE(created_at) as dia'))
+      .sum('total as receita')
+      .count('* as pedidos')
+      .groupByRaw('DATE(created_at)')
+      .orderBy('dia', 'asc')
+
+    const topProdutosPeriodo = await db('order_items')
+      .join('orders', 'order_items.order_id', '=', 'orders.id')
+      .whereNot('orders.status', 'cancelado')
+      .whereRaw('DATE(orders.created_at) BETWEEN ? AND ?', [from, to])
+      .select('order_items.product_name')
+      .sum('order_items.quantity as total_vendido')
+      .groupBy('order_items.product_name')
+      .orderBy('total_vendido', 'desc')
+      .limit(5)
+
+    return res.json({
+      receita: receita?.valor || 0,
+      pedidos: Number(pedidos?.total) || 0,
+
+      por_dia: porDia.map((d) => ({
+        dia: d.dia,
+        receita: d.receita || 0,
+        pedidos: Number(d.pedidos),
+      })),
+
+      top_produtos: topProdutosPeriodo.map((p) => ({
+        product_name: p.product_name,
+        total_vendido: Number(p.total_vendido),
+      })),
+    })
+  } catch (err) {
+    console.error(err)
+
+    return res.status(500).json({
+      error: 'Erro ao gerar relatório do período.',
+    })
+  }
+}
+
+// ----------------------------------------------------------
 // GET POLYGON
 // ----------------------------------------------------------
 const getPolygon = async (
@@ -466,6 +526,7 @@ export {
   removeEmail,
   importEmails,
   summary,
+  periodReport,
   getPolygon,
   savePolygon,
   checkLocation,

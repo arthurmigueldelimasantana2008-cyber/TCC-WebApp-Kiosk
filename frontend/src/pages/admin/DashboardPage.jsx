@@ -3,18 +3,36 @@ import api from '../../services/api'
 import StatCard from '../../components/ui/StatCard'
 import Badge from '../../components/ui/Badge'
 import { SkeletonStat, SkeletonTable } from '../../components/ui/Skeleton'
-import { formatCurrency, formatDateTime, ORDER_STATUS, STATUS_BADGE_VARIANT } from '../../utils/formatters'
+import { formatCurrency, formatDate, formatDateTime, ORDER_STATUS, STATUS_BADGE_VARIANT } from '../../utils/formatters'
+
+const todayISO = () => new Date().toISOString().slice(0, 10)
+const daysAgoISO = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10)
 
 export default function DashboardPage() {
   const [summary, setSummary] = useState(null)
   const [recentOrders, setRecentOrders] = useState([])
   const [loading, setLoading] = useState(true)
 
+  const [from, setFrom] = useState(daysAgoISO(6))
+  const [to, setTo] = useState(todayISO())
+  const [period, setPeriod] = useState(null)
+  const [periodLoading, setPeriodLoading] = useState(false)
+
   useEffect(() => {
     Promise.all([api.get('/users/reports/summary'), api.get('/orders')])
       .then(([s, o]) => { setSummary(s.data); setRecentOrders(o.data.data.slice(0, 8)) })
       .finally(() => setLoading(false))
   }, [])
+
+  const fetchPeriod = () => {
+    if (!from || !to) return
+    setPeriodLoading(true)
+    api.get(`/users/reports/period?from=${from}&to=${to}`)
+      .then((r) => setPeriod(r.data))
+      .finally(() => setPeriodLoading(false))
+  }
+
+  useEffect(() => { fetchPeriod() }, [])
 
   const statusMap = summary?.status_counts?.reduce((acc, s) => { acc[s.status] = s.total; return acc }, {}) || {}
 
@@ -110,6 +128,64 @@ export default function DashboardPage() {
             )
           )}
         </div>
+      </div>
+
+      <div className="card p-4 space-y-4">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <h3 className="text-sm font-semibold text-gray-800">Relatório por período</h3>
+          <div className="flex items-center gap-2">
+            <input type="date" className="input h-9 text-xs" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
+            <span className="text-xs text-gray-400">até</span>
+            <input type="date" className="input h-9 text-xs" value={to} min={from} max={todayISO()} onChange={(e) => setTo(e.target.value)} />
+            <button onClick={fetchPeriod} disabled={periodLoading} className="btn-primary text-xs h-9 px-3">
+              {periodLoading ? 'Buscando...' : 'Buscar'}
+            </button>
+          </div>
+        </div>
+
+        {periodLoading ? (
+          <div className="skeleton h-24 rounded-lg" />
+        ) : period ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                <span className="text-xs text-gray-500">Receita no período</span>
+                <span className="text-sm font-bold text-gray-900">{formatCurrency(period.receita)}</span>
+              </div>
+              <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                <span className="text-xs text-gray-500">Pedidos no período</span>
+                <span className="text-sm font-bold text-gray-900">{period.pedidos}</span>
+              </div>
+              {period.por_dia.length > 0 && (
+                <div className="max-h-40 overflow-y-auto divide-y divide-gray-50 border border-gray-100 rounded-lg">
+                  {period.por_dia.map((d) => (
+                    <div key={d.dia} className="flex items-center justify-between px-3 py-1.5 text-xs">
+                      <span className="text-gray-500">{formatDate(d.dia)}</span>
+                      <span className="text-gray-700">{d.pedidos} pedido{d.pedidos !== 1 ? 's' : ''}</span>
+                      <span className="font-semibold text-gray-900">{formatCurrency(d.receita)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div>
+              <p className="text-xs text-gray-500 mb-2">Mais vendidos no período</p>
+              {period.top_produtos.length === 0 ? (
+                <p className="text-xs text-gray-400 py-4 text-center">Sem vendas no período</p>
+              ) : (
+                <div className="space-y-1">
+                  {period.top_produtos.map((p, i) => (
+                    <div key={p.product_name} className="flex items-center gap-2 py-1.5 border-b border-gray-50 last:border-0">
+                      <span className="w-5 h-5 rounded-full bg-gray-100 text-gray-500 text-[10px] font-bold flex items-center justify-center flex-shrink-0">{i + 1}</span>
+                      <span className="text-sm text-gray-700 flex-1 truncate">{p.product_name}</span>
+                      <span className="text-xs font-semibold text-gray-900 bg-gray-50 px-2 py-0.5 rounded">{p.total_vendido}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : null}
       </div>
 
       <div className="card overflow-hidden">
