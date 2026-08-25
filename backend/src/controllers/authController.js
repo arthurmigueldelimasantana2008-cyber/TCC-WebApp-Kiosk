@@ -45,7 +45,10 @@ const generateRefreshToken = (user) => {
 // POST /api/auth/login
 // ----------------------------------------------------------
 const login = async (req, res) => {
-  const { email, password } = req.body
+  const { password } = req.body
+  const email = req.body.email
+    ? String(req.body.email).trim().toLowerCase()
+    : ''
 
   if (!email || !password) {
     return res.status(400).json({
@@ -116,11 +119,14 @@ const login = async (req, res) => {
 const register = async (req, res) => {
   const {
     name,
-    email,
     password,
     serie,
     turma,
   } = req.body
+
+  const email = req.body.email
+    ? String(req.body.email).trim().toLowerCase()
+    : ''
 
   if (
     !name ||

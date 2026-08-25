@@ -115,6 +115,15 @@ const update = async (req, res) => {
 
   const { id } = req.params
 
+  if (
+    price !== undefined &&
+    (isNaN(price) || price <= 0)
+  ) {
+    return res.status(400).json({
+      error: 'Preço inválido.',
+    })
+  }
+
   try {
     const product = await db('products')
       .where({ id })
@@ -235,20 +244,19 @@ const restock = async (req, res) => {
       })
     }
 
-    const novoEstoque =
-      product.stock + parseInt(quantity)
-
-    await db('products')
+    // Incremento atômico no banco (evita lost update em reposições concorrentes)
+    const [updated] = await db('products')
       .where({ id: req.params.id })
       .update({
-        stock: novoEstoque,
+        stock: db.raw('stock + ?', [parseInt(quantity)]),
         available: true,
       })
+      .returning(['stock'])
 
     return res.json({
       message: 'Estoque atualizado.',
       stock_anterior: product.stock,
-      stock_atual: novoEstoque,
+      stock_atual: updated.stock,
     })
   } catch (err) {
     console.error('Erro ao repor estoque:', err)

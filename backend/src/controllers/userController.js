@@ -1,42 +1,6 @@
 import db from '../config/database.js'
 import xlsx from 'xlsx'
-
-// ----------------------------------------------------------
-// RAY CASTING
-// ----------------------------------------------------------
-const pontoEstaNoPoligono = (
-  lat,
-  lng,
-  polygon
-) => {
-  let dentro = false
-
-  const n = polygon.length
-
-  for (
-    let i = 0, j = n - 1;
-    i < n;
-    j = i++
-  ) {
-    const xi = polygon[i].longitude
-    const yi = polygon[i].latitude
-
-    const xj = polygon[j].longitude
-    const yj = polygon[j].latitude
-
-    const cruzaAresta =
-      yi > lat !== yj > lat &&
-      lng <
-        ((xj - xi) * (lat - yi)) /
-          (yj - yi) +
-          xi
-
-    if (cruzaAresta)
-      dentro = !dentro
-  }
-
-  return dentro
-}
+import { pontoEstaNoPoligono } from '../utils/geo.js'
 
 // ----------------------------------------------------------
 // GET /api/users
@@ -90,7 +54,9 @@ const listEmails = async (req, res) => {
 // POST /api/users/emails
 // ----------------------------------------------------------
 const addEmail = async (req, res) => {
-  const { email } = req.body
+  const email = req.body.email
+    ? String(req.body.email).trim().toLowerCase()
+    : ''
 
   if (!email) {
     return res.status(400).json({

@@ -20,6 +20,7 @@ export default function CartPage() {
   const navigate = useNavigate()
   const [payment, setPayment] = useState('pix')
   const [geoStatus, setGeoStatus] = useState('idle')
+  const [coords, setCoords] = useState(null)
   const [placing, setPlacing] = useState(false)
 
   const checkGeo = () => {
@@ -27,11 +28,10 @@ export default function CartPage() {
     if (!navigator.geolocation) { setGeoStatus('error'); return }
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
+        const { latitude, longitude } = pos.coords
         try {
-          const { data } = await api.post('/users/geo/check', {
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-          })
+          const { data } = await api.post('/users/geo/check', { latitude, longitude })
+          setCoords({ latitude, longitude })
           setGeoStatus(data.dentro ? 'ok' : 'far')
         } catch { setGeoStatus('error') }
       },
@@ -49,6 +49,7 @@ export default function CartPage() {
       const { data } = await api.post('/orders', {
         items: cart.map(i => ({ product_id: i.id, quantity: i.qty })),
         payment_method: payment,
+        ...(geoStatus === 'ok' && coords ? coords : {}),
       })
       clearCart()
       showToast(`Pedido #${data.order_number} realizado com sucesso!`)

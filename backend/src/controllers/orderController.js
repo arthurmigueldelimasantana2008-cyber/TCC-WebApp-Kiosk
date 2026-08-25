@@ -1,4 +1,5 @@
 import db from '../config/database.js'
+import { pontoEstaNoPoligono } from '../utils/geo.js'
 
 // ----------------------------------------------------------
 // Verifica horário
@@ -44,7 +45,7 @@ const gerarNumeroPedido = async (trx) => {
 // POST /api/orders
 // ----------------------------------------------------------
 const create = async (req, res) => {
-  const { items, payment_method } = req.body
+  const { items, payment_method, latitude, longitude } = req.body
 
   if (!isCantinhaAberta()) {
     return res.status(400).json({
@@ -73,6 +74,27 @@ const create = async (req, res) => {
     return res.status(400).json({
       error: 'Método de pagamento inválido.',
     })
+  }
+
+  // Validação de geolocalização no backend: se o cliente enviou lat/lng e há
+  // um polígono configurado, o pedido só é aceito se o ponto estiver dentro
+  // da área da escola. Impede que um cliente adulterado finja estar "ok".
+  if (latitude !== undefined && longitude !== undefined) {
+    const polygon = await db('geo_polygon').orderBy('order_index', 'asc')
+
+    if (polygon.length >= 3) {
+      const dentro = pontoEstaNoPoligono(
+        parseFloat(latitude),
+        parseFloat(longitude),
+        polygon
+      )
+
+      if (!dentro) {
+        return res.status(400).json({
+          error: 'Você precisa estar dentro da área da escola para finalizar o pedido.',
+        })
+      }
+    }
   }
 
   const trx = await db.transaction()
